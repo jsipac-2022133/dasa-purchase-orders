@@ -1,7 +1,9 @@
 
 import Link from "next/link";
+
 import { requireInternalUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+
 import ApprovalTimeReport from "@/components/reports/approval-time-report";
 import DownloadReports from "@/components/reports/download-reports";
 
@@ -40,18 +42,26 @@ export default async function ReportsPage() {
   const orders = await prisma.purchaseOrder.findMany({
     include: {
       creator: {
-        select: { name: true },
+        select: {
+          name: true,
+        },
       },
       supplier: {
-        select: { name: true },
+        select: {
+          name: true,
+        },
       },
       department: {
-        select: { name: true },
+        select: {
+          name: true,
+        },
       },
       approvals: {
         include: {
           approver: {
-            select: { name: true },
+            select: {
+              name: true,
+            },
           },
         },
       },
@@ -61,18 +71,7 @@ export default async function ReportsPage() {
     },
   });
 
-  <DownloadReports
-  types={[
-    "status",
-    "rejected",
-    "times",
-    "overdue",
-    "departments",
-    "suppliers",
-  ]}
-/>
-
-  // REPORTE 1: ÓRDENES POR ESTADO Y MONEDA
+  // REPORTE 1: ORDENES POR ESTADO Y MONEDA
 
   const byStatus = Object.entries(statusLabels).flatMap(
     ([status, label]) => {
@@ -81,7 +80,9 @@ export default async function ReportsPage() {
       );
 
       const currencies = [
-        ...new Set(matching.map((order) => order.currency)),
+        ...new Set(
+          matching.map((order) => order.currency)
+        ),
       ];
 
       if (currencies.length === 0) {
@@ -107,7 +108,8 @@ export default async function ReportsPage() {
           currency,
           count: filtered.length,
           total: filtered.reduce(
-            (sum, order) => sum + Number(order.total),
+            (sum, order) =>
+              sum + Number(order.total),
             0
           ),
         };
@@ -115,19 +117,22 @@ export default async function ReportsPage() {
     }
   );
 
-  // REPORTE 2: ÓRDENES RECHAZADAS
+  // REPORTE 2: ORDENES RECHAZADAS
 
   const rejected = orders.flatMap((order) =>
     order.approvals
       .filter(
-        (approval) => approval.decision === "REJECTED"
+        (approval) =>
+          approval.decision === "REJECTED"
       )
       .map((approval) => ({
         id: approval.id,
         orderId: order.id,
         orderNumber: order.orderNumber,
         approver: approval.approver.name,
-        reason: approval.reason ?? "Sin motivo registrado",
+        reason:
+          approval.reason ??
+          "Sin motivo registrado",
         date: approval.decidedAt,
       }))
   );
@@ -137,7 +142,10 @@ export default async function ReportsPage() {
   const now = new Date();
 
   const pendingOverdue = orders
-    .filter((order) => order.status === "PENDING_APPROVAL")
+    .filter(
+      (order) =>
+        order.status === "PENDING_APPROVAL"
+    )
     .flatMap((order) =>
       order.approvals
         .filter(
@@ -163,7 +171,7 @@ export default async function ReportsPage() {
     );
 
   // REPORTE 5: GASTO POR DEPARTAMENTO
-  // Solo órdenes aprobadas o cerradas.
+  // Incluye ordenes aprobadas y cerradas.
 
   const approvedOrClosed = orders.filter(
     (order) =>
@@ -174,6 +182,7 @@ export default async function ReportsPage() {
   const departmentTotals = new Map<
     string,
     {
+      id: string;
       name: string;
       currency: string;
       count: number;
@@ -182,9 +191,11 @@ export default async function ReportsPage() {
   >();
 
   for (const order of approvedOrClosed) {
-    const key = `${order.departmentId}:${order.currency}`;
+    const key =
+      `${order.departmentId}:${order.currency}`;
 
     const current = departmentTotals.get(key) ?? {
+      id: key,
       name: order.department.name,
       currency: order.currency,
       count: 0,
@@ -202,7 +213,7 @@ export default async function ReportsPage() {
   ).sort((a, b) => b.total - a.total);
 
   // REPORTE 6: GASTO POR PROVEEDOR
-  // Solo órdenes cerradas.
+  // Incluye solamente ordenes cerradas.
 
   const closedOrders = orders.filter(
     (order) => order.status === "CLOSED"
@@ -211,6 +222,7 @@ export default async function ReportsPage() {
   const supplierTotals = new Map<
     string,
     {
+      id: string;
       name: string;
       currency: string;
       count: number;
@@ -219,9 +231,11 @@ export default async function ReportsPage() {
   >();
 
   for (const order of closedOrders) {
-    const key = `${order.supplierId}:${order.currency}`;
+    const key =
+      `${order.supplierId}:${order.currency}`;
 
     const current = supplierTotals.get(key) ?? {
+      id: key,
       name: order.supplier.name,
       currency: order.currency,
       count: 0,
@@ -248,14 +262,28 @@ export default async function ReportsPage() {
         </h1>
 
         <p className="mt-2 text-sm text-slate-600">
-          Información administrativa del proceso de compras.
+          Información administrativa del proceso
+          de compras.
         </p>
 
         <p className="mt-1 text-xs text-slate-500">
-          Los importes se muestran por moneda, sin conversión
-          entre GTQ y USD.
+          Los importes se muestran por moneda,
+          sin conversión entre GTQ y USD.
         </p>
       </div>
+
+      {/* EXPORTACION PDF */}
+
+      <DownloadReports
+        types={[
+          "status",
+          "rejected",
+          "times",
+          "overdue",
+          "departments",
+          "suppliers",
+        ]}
+      />
 
       {/* REPORTE 1 */}
 
@@ -268,8 +296,12 @@ export default async function ReportsPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
-                <th className="px-4 py-3">Estado</th>
-                <th className="px-4 py-3">Moneda</th>
+                <th className="px-4 py-3">
+                  Estado
+                </th>
+                <th className="px-4 py-3">
+                  Moneda
+                </th>
                 <th className="px-4 py-3 text-right">
                   Cantidad
                 </th>
@@ -371,9 +403,18 @@ export default async function ReportsPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="px-4 py-3">Orden</th>
-                  <th className="px-4 py-3">Aprobador</th>
-                  <th className="px-4 py-3">Vencimiento</th>
+                  <th className="px-4 py-3">
+                    Orden
+                  </th>
+
+                  <th className="px-4 py-3">
+                    Aprobador
+                  </th>
+
+                  <th className="px-4 py-3">
+                    Vencimiento
+                  </th>
+
                   <th className="px-4 py-3 text-right">
                     Días vencidos
                   </th>
@@ -427,11 +468,18 @@ export default async function ReportsPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="px-4 py-3">Departamento</th>
-                  <th className="px-4 py-3">Moneda</th>
+                  <th className="px-4 py-3">
+                    Departamento
+                  </th>
+
+                  <th className="px-4 py-3">
+                    Moneda
+                  </th>
+
                   <th className="px-4 py-3 text-right">
                     Órdenes
                   </th>
+
                   <th className="px-4 py-3 text-right">
                     Importe
                   </th>
@@ -440,9 +488,7 @@ export default async function ReportsPage() {
 
               <tbody className="divide-y divide-slate-100">
                 {spendingByDepartment.map((item) => (
-                  <tr
-                    key={`${item.name}-${item.currency}`}
-                  >
+                  <tr key={item.id}>
                     <td className="px-4 py-3">
                       {item.name}
                     </td>
@@ -485,11 +531,18 @@ export default async function ReportsPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="px-4 py-3">Proveedor</th>
-                  <th className="px-4 py-3">Moneda</th>
+                  <th className="px-4 py-3">
+                    Proveedor
+                  </th>
+
+                  <th className="px-4 py-3">
+                    Moneda
+                  </th>
+
                   <th className="px-4 py-3 text-right">
                     Órdenes
                   </th>
+
                   <th className="px-4 py-3 text-right">
                     Importe
                   </th>
@@ -498,9 +551,7 @@ export default async function ReportsPage() {
 
               <tbody className="divide-y divide-slate-100">
                 {spendingBySupplier.map((item) => (
-                  <tr
-                    key={`${item.name}-${item.currency}`}
-                  >
+                  <tr key={item.id}>
                     <td className="px-4 py-3">
                       {item.name}
                     </td>
@@ -535,15 +586,17 @@ export default async function ReportsPage() {
         </h2>
 
         <p className="text-sm text-slate-600">
-          Los usuarios externos pueden consultar el historial
-          de sus propias órdenes, estados y decisiones desde
-          el módulo Mis reportes.
+          Los usuarios externos pueden consultar
+          el historial de sus órdenes, estados
+          y decisiones desde el módulo Mis reportes.
         </p>
 
-        <p className="mt-3 text-sm text-slate-500">
-          Este reporte está restringido a los registros del
-          usuario autenticado.
-        </p>
+        <Link
+          href="/dashboard/orders"
+          className="mt-3 inline-block text-sm font-medium text-blue-900 hover:underline"
+        >
+          Consultar órdenes de compra
+        </Link>
       </section>
     </div>
   );
