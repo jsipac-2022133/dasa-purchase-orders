@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import DeleteOrderButton from "@/components/orders/delete-order-button";
+import SubmitOrderButton from "@/components/orders/submit-order-button";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,7 @@ export default async function OrderDetailPage({
         </span>
       </div>
 
+
       {order.status === "DRAFT" && (
         <div className="flex flex-wrap items-center gap-3">
           <Link
@@ -102,8 +104,11 @@ export default async function OrderDetailPage({
           </Link>
 
           <DeleteOrderButton orderId={order.id} />
+
+          <SubmitOrderButton orderId={order.id} />
         </div>
       )}
+
 
       <div className="grid gap-6 md:grid-cols-2">
         <div className="rounded-xl border bg-white p-6 shadow-sm">
