@@ -38,8 +38,40 @@ function formatDate(date: Date | null) {
   }).format(date);
 }
 
-export default async function ReportsPage() {
+type SearchParams = Record<string, string | string[] | undefined>;
+
+export default async function ReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   await requireInternalUser();
+
+  const parsed = parseReportFilters(await searchParams);
+  const filters = parsed.success ? parsed.data : undefined;
+  const range: { gte?: Date; lte?: Date } = filters
+    ? getDateRange(filters)
+    : {};
+
+  const [creators, departments, approvers, suppliers] = await Promise.all([
+    prisma.user.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.department.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.user.findMany({
+      where: { role: "INTERNAL" },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.supplier.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   const orders = await prisma.purchaseOrder.findMany({
     include: {
@@ -134,7 +166,9 @@ export default async function ReportsPage() {
     order.approvals
       .filter(
         (approval) =>
-          approval.decision === "REJECTED"
+          approval.decision === "REJECTED" &&
+          (!filters?.approver || approval.approverId === filters.approver) &&
+          (approval.decidedAt ? inPeriod(approval.decidedAt) : false)
       )
       .map((approval) => ({
         id: approval.id,
