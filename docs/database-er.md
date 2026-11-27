@@ -1,18 +1,29 @@
 
-# Diagrama entidad-relación
+# Diagrama entidad-relación — DASA
 
-## Sistema de gestión de órdenes de compra — DASA
+## Sistema de gestión de órdenes de compra
 
-El siguiente diagrama representa las entidades principales de la aplicación y sus relaciones.
+El sistema utiliza PostgreSQL mediante Supabase y Prisma ORM.
+
+## Diagrama ER
 
 ```mermaid
 erDiagram
+    Department ||--o{ User : pertenece
+    Department ||--o{ PurchaseOrder : solicita
+    Supplier ||--o{ PurchaseOrder : suministra
+    User ||--o{ PurchaseOrder : crea
+    User ||--o{ Approval : decide
+    User ||--o{ AuditLog : realiza
+    PurchaseOrder ||--|{ PurchaseOrderItem : contiene
+    PurchaseOrder ||--o{ Approval : requiere
+
     User {
         string id PK
         string authId UK
         string name
         string email UK
-        UserRole role
+        enum role
         decimal approvalLimit
         boolean active
         string departmentId FK
@@ -42,7 +53,7 @@ erDiagram
         string id PK
         string orderNumber UK
         string description
-        OrderStatus status
+        enum status
         string currency
         decimal total
         string creatorId FK
@@ -69,7 +80,7 @@ erDiagram
 
     Approval {
         string id PK
-        ApprovalDecision decision
+        enum decision
         string orderId FK
         string approverId FK
         int level
@@ -81,7 +92,7 @@ erDiagram
 
     AuditLog {
         string id PK
-        AuditAction action
+        enum action
         string entity
         string entityId
         json oldValues
@@ -89,24 +100,35 @@ erDiagram
         string userId FK
         datetime createdAt
     }
-
-    Department o|--o{ User : belongs_to
-    Department ||--o{ PurchaseOrder : contains
-    Supplier ||--o{ PurchaseOrder : supplies
-    User ||--o{ PurchaseOrder : creates
-    PurchaseOrder ||--o{ PurchaseOrderItem : contains
-    PurchaseOrder ||--o{ Approval : requires
-    User ||--o{ Approval : reviews
-    User ||--o{ AuditLog : performs
 ```
 
-## Reglas principales
+## Relaciones principales
 
-- Los usuarios tienen roles INTERNAL o EXTERNAL.
-- Los usuarios externos solamente pueden consultar sus propias órdenes.
-- Cada orden pertenece a un departamento y proveedor.
-- Una orden contiene uno o más detalles de compra según las reglas de negocio.
-- Las aprobaciones registran el nivel, aprobador, decisión y fechas.
-- Las operaciones críticas se registran en AuditLog.
-- Los importes monetarios utilizan el tipo Decimal.
-- La autorización y las transiciones de estado se validan en el servidor.
+- Un departamento puede tener múltiples usuarios y órdenes.
+- Un proveedor puede suministrar múltiples órdenes.
+- Un usuario puede crear múltiples órdenes.
+- Una orden contiene uno o varios detalles.
+- Una orden puede tener múltiples aprobaciones.
+- Un usuario interno puede ser responsable de múltiples aprobaciones.
+- Las operaciones críticas quedan registradas en AuditLog.
+
+## Enumeraciones
+
+**UserRole:** INTERNAL, EXTERNAL.
+
+**OrderStatus:** DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, CLOSED, CANCELLED.
+
+**ApprovalDecision:** PENDING, APPROVED, REJECTED.
+
+**AuditAction:** CREATE, UPDATE, DELETE.
+
+## Reglas de integridad
+
+- El correo y el identificador de autenticación de cada usuario son únicos.
+- El número de orden es único.
+- Cada orden tiene un creador, proveedor y departamento.
+- Cada aprobación pertenece a una orden y a un aprobador.
+- La combinación de orden y nivel de aprobación es única.
+- Los detalles de una orden se eliminan en cascada cuando se elimina su orden.
+- AuditLog conserva los identificadores de las entidades afectadas sin una relación de clave foránea directa con ellas.
+```
