@@ -64,11 +64,11 @@ export function parseReportFilters(
 
 export function getDateRange(filters: ReportFilters) {
   const from = filters.from
-    ? new Date(`${filters.from}T00:00:00.000Z`)
+    ? new Date(`${filters.from}T06:00:00.000Z`)
     : undefined;
 
   const to = filters.to
-    ? new Date(`${filters.to}T23:59:59.999Z`)
+    ? new Date(new Date(`${filters.to}T06:00:00.000Z`).getTime() + 86400000 - 1)
     : undefined;
 
   return {

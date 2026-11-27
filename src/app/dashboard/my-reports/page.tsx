@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import DownloadReports from "@/components/reports/download-reports";
+import ReportFilters from "@/components/reports/report-filters";
+import { parseReportFilters, getDateRange } from "@/lib/reports/filters";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -49,16 +51,23 @@ function formatMoney(value: number, currency: string) {
   }).format(value);
 }
 
-export default async function MyReportsPage() {
+export default async function MyReportsPage({searchParams}: {
+  searchParams: Promise<Record<string,string|string[]|undefined>>;
+}) {
   const user = await requireUser();
 
   if (user.role !== "EXTERNAL") {
     redirect("/dashboard/reports");
   }
 
+  const parsed = parseReportFilters(await searchParams);
+  const filters = parsed.success ? parsed.data : null;
+  const range = filters ? getDateRange(filters) : {};
   const orders = await prisma.purchaseOrder.findMany({
     where: {
       creatorId: user.id,
+      ...(filters?.status ? {status: filters.status} : {}),
+      ...(range.gte || range.lte ? {createdAt:range} : {}),
     },
     include: {
       supplier: {
@@ -137,9 +146,11 @@ export default async function MyReportsPage() {
         </p>
       </div>
 
+      <ReportFilters showStatus />
+      {!parsed.success && <p role="alert" className="text-red-700">Filtros inválidos.</p>}
       {/* EXPORTACIÓN PDF */}
 
-      <DownloadReports types={["history"]} />
+      <DownloadReports types={["status", "history"]} />
 
       {/* ESTADÍSTICAS */}
 
@@ -160,6 +171,12 @@ export default async function MyReportsPage() {
         ))}
       </div>
 
+      <section className="rounded-xl border bg-white p-6">
+        <h2 className="font-semibold mb-3">Órdenes por estado (propias)</h2>
+        {Object.entries(statusLabels).map(([key,label]) => (
+          <p key={key} className="text-sm py-1">{label}: {orders.filter(o=>o.status===key).length}</p>
+        ))}
+      </section>
       {/* HISTORIAL DE ÓRDENES */}
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 
 import ApprovalTimeReport from "@/components/reports/approval-time-report";
 import DownloadReports from "@/components/reports/download-reports";
+import ReportFilters from "@/components/reports/report-filters";
+import { parseReportFilters, getDateRange } from "@/lib/reports/filters";
 
 export const dynamic = "force-dynamic";
 
@@ -71,11 +73,20 @@ export default async function ReportsPage() {
     },
   });
 
+  const inPeriod = (d: Date) =>
+    (!range.gte || d >= range.gte) && (!range.lte || d <= range.lte);
+  const byStatusOrders = orders.filter(o => inPeriod(o.createdAt) &&
+    (!filters?.creator || o.creatorId === filters.creator) &&
+    (!filters?.department || o.departmentId === filters.department));
+  const rejectedOrders = orders.filter(o =>
+    (!filters?.creator || o.creatorId === filters.creator));
+  const spendingOrders = orders.filter(o => inPeriod(o.createdAt));
+
   // REPORTE 1: ORDENES POR ESTADO Y MONEDA
 
   const byStatus = Object.entries(statusLabels).flatMap(
     ([status, label]) => {
-      const matching = orders.filter(
+      const matching = byStatusOrders.filter(
         (order) => order.status === status
       );
 
@@ -119,7 +130,7 @@ export default async function ReportsPage() {
 
   // REPORTE 2: ORDENES RECHAZADAS
 
-  const rejected = orders.flatMap((order) =>
+  const rejected = rejectedOrders.flatMap((order) =>
     order.approvals
       .filter(
         (approval) =>
@@ -151,6 +162,7 @@ export default async function ReportsPage() {
         .filter(
           (approval) =>
             approval.decision === "PENDING" &&
+            (!filters?.approver || approval.approverId === filters.approver) &&
             approval.dueAt !== null &&
             approval.dueAt < now
         )
@@ -173,7 +185,7 @@ export default async function ReportsPage() {
   // REPORTE 5: GASTO POR DEPARTAMENTO
   // Incluye ordenes aprobadas y cerradas.
 
-  const approvedOrClosed = orders.filter(
+  const approvedOrClosed = spendingOrders.filter(
     (order) =>
       order.status === "APPROVED" ||
       order.status === "CLOSED"
@@ -190,7 +202,7 @@ export default async function ReportsPage() {
     }
   >();
 
-  for (const order of approvedOrClosed) {
+  for (const order of approvedOrClosed.filter(o => !filters?.department || o.departmentId === filters.department)) {
     const key =
       `${order.departmentId}:${order.currency}`;
 
@@ -215,7 +227,7 @@ export default async function ReportsPage() {
   // REPORTE 6: GASTO POR PROVEEDOR
   // Incluye solamente ordenes cerradas.
 
-  const closedOrders = orders.filter(
+  const closedOrders = spendingOrders.filter(
     (order) => order.status === "CLOSED"
   );
 
@@ -230,7 +242,7 @@ export default async function ReportsPage() {
     }
   >();
 
-  for (const order of closedOrders) {
+  for (const order of closedOrders.filter(o => !filters?.supplier || o.supplierId === filters.supplier)) {
     const key =
       `${order.supplierId}:${order.currency}`;
 
@@ -271,6 +283,10 @@ export default async function ReportsPage() {
           sin conversión entre GTQ y USD.
         </p>
       </div>
+
+      <ReportFilters creators={creators} departments={departments}
+        approvers={approvers} suppliers={suppliers} />
+      {!parsed.success && <p role="alert" className="text-red-700">Filtros inválidos. Corrige las fechas o identificadores.</p>}
 
       {/* EXPORTACION PDF */}
 
@@ -385,7 +401,7 @@ export default async function ReportsPage() {
 
       {/* REPORTE 3 */}
 
-      <ApprovalTimeReport />
+      <ApprovalTimeReport from={filters?.from} to={filters?.to} approverId={filters?.approver} />
 
       {/* REPORTE 4 */}
 

@@ -15,7 +15,7 @@ function formatHours(hours: number) {
   return `${hours.toFixed(1)} horas`;
 }
 
-export default async function ApprovalTimeReport() {
+export default async function ApprovalTimeReport({from,to,approverId}: {from?:string;to?:string;approverId?:string}) {
   await requireInternalUser();
 
   const approvals = await prisma.approval.findMany({
