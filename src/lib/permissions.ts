@@ -38,3 +38,14 @@ export function canViewAdministrativeReports(
 ): boolean {
   return user.active && user.role === "INTERNAL";
 }
+
+export function canModifyOrder(
+  user: AuthenticatedUser,
+  order: OrderOwnership & { status: string }
+): boolean {
+  if (!canViewOrder(user, order)) {
+    return false;
+  }
+
+  return order.status === "DRAFT";
+}
